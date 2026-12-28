@@ -1,0 +1,47 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: build-${{ github.ref }}
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: EXE bauen
+        run: dotnet build AkkuOverlay.vbproj -c Release -o out
+      - name: Paket schnüren
+        run: |
+          mkdir -p Akku-Overlay/tools
+          cp out/AkkuOverlay.exe README.md README.de.md LICENSE Akku-Overlay/
+          curl -fsSL --retry 3 -o Akku-Overlay/tools/headsetcontrol.exe https://github.com/Sapd/HeadsetControl/releases/download/4.4.0/headsetcontrol-windows-x86_64.exe
+          echo "7655c4f43206a7e53891e86134d5f5b54009c00ec98fd6d6d7095ed218399c96  Akku-Overlay/tools/headsetcontrol.exe" | sha256sum -c
+          cp lizenzen/* Akku-Overlay/tools/
+          7z a Akku-Overlay.zip Akku-Overlay
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Akku-Overlay
+          path: Akku-Overlay
+      - name: Release anlegen, wenn die Version neu ist
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          V=$(grep -oP 'AssemblyVersion\("\K[0-9]+\.[0-9]+\.[0-9]+' src/AssemblyInfo.vb)
+          if gh release view "v$V" >/dev/null 2>&1; then echo "v$V gibt es schon"; exit 0; fi
+          gh release create "v$V" Akku-Overlay.zip --target "$GITHUB_SHA" --title "Akku-Overlay v$V" --notes-file RELEASE.md
+          # Nur das neueste Release behalten
+          gh release list --limit 100 --json tagName -q '.[].tagName' | tr -d '\r' | while read -r T; do
+            [ "$T" = "v$V" ] || gh release delete "$T" --yes --cleanup-tag
+          done

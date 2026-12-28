@@ -1,0 +1,1 @@
+headsetcontrol.exe ist HeadsetControl 4.4.0, unveraendert, GPL-3.0. Quellcode: https://github.com/Sapd/HeadsetControl/tree/4.4.0
