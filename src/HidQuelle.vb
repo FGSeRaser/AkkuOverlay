@@ -1,6 +1,7 @@
 Imports System
 Imports System.Collections.Generic
 Imports System.Diagnostics
+Imports System.Linq
 Imports System.Runtime.InteropServices
 Imports System.Text
 Imports System.Threading
@@ -91,8 +92,12 @@ Friend Module HidQuelle
     End Function
 
     ' ---------- USB-Grundlagen ----------
+    ' Name und Berichtsgrößen nur einmal pro Gerät auslesen: jedes Auslesen ist eine Anfrage an den Funkstick.
+    Private ReadOnly gemerkt As New Dictionary(Of String, HidGeraet)(StringComparer.OrdinalIgnoreCase)
+
     Friend Function Auflisten() As List(Of HidGeraet)
         Dim liste As New List(Of HidGeraet)
+        Dim gesehen As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
         Dim klasse As Guid
         HidD_GetHidGuid(klasse)
         Dim satz = SetupDiGetClassDevsW(klasse, IntPtr.Zero, IntPtr.Zero, &H12)   ' nur angeschlossene
@@ -115,12 +120,21 @@ Friend Module HidQuelle
                 Finally
                     Marshal.FreeHGlobal(p)
                 End Try
-                Dim g = Eigenschaften(pfad)
+                If pfad = "" Then Continue Do
+                gesehen.Add(pfad)
+                Dim g As HidGeraet = Nothing
+                If Not gemerkt.TryGetValue(pfad, g) Then
+                    g = Eigenschaften(pfad)
+                    gemerkt(pfad) = g   ' auch Nothing merken: gesperrte Geräte nicht ständig neu anfassen
+                End If
                 If g IsNot Nothing Then liste.Add(g)
             Loop
         Finally
             SetupDiDestroyDeviceInfoList(satz)
         End Try
+        For Each weg In gemerkt.Keys.Where(Function(k) Not gesehen.Contains(k)).ToList()
+            gemerkt.Remove(weg)   ' abgesteckt: beim nächsten Einstecken neu auslesen
+        Next
         Return liste
     End Function
 

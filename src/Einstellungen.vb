@@ -109,6 +109,7 @@ Public Class Einstellungen
     Public Property Sprachwahl As Integer
     Public Property AutoUpdate As Boolean = True
     Public Property Abstand As Integer = 45
+    Public Property CorsairMinuten As Integer = 5
     Public Property Kuerzel As Boolean = True
     Public Property Geraete As New List(Of GeraeteWahl)
 
@@ -149,7 +150,7 @@ Public Class Einstellungen
         Ecken = Klemmen(Ecken, 0, 24) : BalkenStil = Klemmen(BalkenStil, 0, 1)
         WarnGrenze = Klemmen(WarnGrenze, 5, 50) : HinweisSekunden = Klemmen(HinweisSekunden, 3, 30) : Lautstaerke = Klemmen(Lautstaerke, 5, 100)
         If Not {0, 5, 10, 20, 25}.Contains(StufenMelden) Then StufenMelden = 10
-        Sprachwahl = Klemmen(Sprachwahl, 0, 2) : Abstand = Klemmen(Abstand, 15, 600)
+        Sprachwahl = Klemmen(Sprachwahl, 0, 2) : Abstand = Klemmen(Abstand, 15, 600) : CorsairMinuten = Klemmen(CorsairMinuten, 1, 30)
         If Geraete Is Nothing Then Geraete = New List(Of GeraeteWahl)
     End Sub
 

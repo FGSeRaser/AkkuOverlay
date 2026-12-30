@@ -14,8 +14,66 @@ Imports System.Windows.Forms
 Friend Module HeadsetHelfer
     Friend ReadOnly Pfad As String = Path.Combine(Application.StartupPath, "tools", "headsetcontrol.exe")
 
-    Friend Function Lesen(protokoll As StringBuilder) As List(Of AkkuStand)
-        Dim info As New ProcessStartInfo(Pfad, "-b -o json") With {.UseShellExecute = False, .CreateNoWindow = True, .RedirectStandardOutput = True, .StandardOutputEncoding = Encoding.UTF8}
+    ' Corsair-Funksticks (z. B. Virtuoso SE) fangen an zu knacksen oder hängen sich auf, wenn man sie
+    ' zu oft anspricht. Darum werden sie nur alle paar Minuten einzeln gefragt, alles andere wie gehabt.
+    Private bekannt As New List(Of String)                                 ' "1b1c:0a3e" – Geräte, die der Helfer kennt
+    Private usbStand As String = Nothing                                   ' angeschlossene USB-Geräte beim letzten Komplettlauf
+    Private ReadOnly zuletzt As New Dictionary(Of String, Date)            ' Gerät -> letzte Abfrage
+    Private ReadOnly merk As New Dictionary(Of String, List(Of AkkuStand)) ' Gerät -> letztes Ergebnis
+
+    Friend Function Schluessel(vid As String, pid As String) As String
+        Dim norm = Function(x As String) x.Trim().ToLowerInvariant().Replace("0x", "").PadLeft(4, "0"c)
+        Return norm(vid) & ":" & norm(pid)
+    End Function
+
+    ''' <summary>"0x1b1c:0x0a3e" (Id im Overlay, bleibt wegen der gespeicherten Einstellungen so) -> "1b1c:0a3e"</summary>
+    Friend Function AusId(id As String) As String
+        Dim teile = id.Split(":"c)
+        Return If(teile.Length = 2, Schluessel(teile(0), teile(1)), id)
+    End Function
+
+    Friend Function IstCorsair(id As String) As Boolean
+        Return id.StartsWith("1b1c:")
+    End Function
+
+    Friend Function Lesen(protokoll As StringBuilder, usb As List(Of HidQuelle.HidGeraet), corsairSekunden As Integer, normalSekunden As Integer) As List(Of AkkuStand)
+        Dim stand = String.Join(",", usb.Select(Function(x) Schluessel(x.Vid.ToString("x"), x.Pid.ToString("x"))).Distinct().OrderBy(Function(x) x))
+        ' Erster Lauf, Gerät an-/abgesteckt oder kein Corsair dabei: wie bisher alles auf einmal fragen
+        If stand <> usbStand OrElse Not bekannt.Exists(AddressOf IstCorsair) Then
+            Dim gefunden As New List(Of String)
+            Dim alle = Aufrufen("-b -o json", protokoll, gefunden)
+            bekannt = gefunden
+            usbStand = stand
+            merk.Clear()
+            For Each id In bekannt
+                Dim dieses = id
+                zuletzt(id) = Date.Now
+                merk(id) = alle.Where(Function(x) AusId(x.Id) = dieses).Select(Function(x) x.Kopie()).ToList()
+            Next
+            Return alle
+        End If
+        ' Ein Corsair ist dabei: jedes Gerät einzeln fragen, den Corsair nur alle corsairSekunden
+        Dim liste As New List(Of AkkuStand)
+        For Each id In bekannt
+            Dim alt As List(Of AkkuStand) = Nothing
+            Dim hat = merk.TryGetValue(id, alt) AndAlso alt.Count > 0
+            ' Liefert der Corsair gerade nichts (Headset aus), normal oft nachsehen, damit er nach dem Einschalten schnell auftaucht
+            Dim warten = If(IstCorsair(id) AndAlso hat, Math.Max(corsairSekunden, normalSekunden), 0)
+            Dim seit = If(zuletzt.ContainsKey(id), (Date.Now - zuletzt(id)).TotalSeconds, Double.MaxValue)
+            If seit >= warten - 5 Then
+                alt = Aufrufen("-d " & id & " -b -o json", protokoll, Nothing)
+                merk(id) = alt
+                zuletzt(id) = Date.Now
+            Else
+                protokoll.AppendLine("Headset-Helfer: " & id & " geschont, nächste Abfrage in " & CInt(warten - seit) & " s")
+            End If
+            liste.AddRange(alt.Select(Function(x) x.Kopie()))
+        Next
+        Return liste
+    End Function
+
+    Private Function Aufrufen(argumente As String, protokoll As StringBuilder, gefunden As List(Of String)) As List(Of AkkuStand)
+        Dim info As New ProcessStartInfo(Pfad, argumente) With {.UseShellExecute = False, .CreateNoWindow = True, .RedirectStandardOutput = True, .StandardOutputEncoding = Encoding.UTF8}
         Using p = Process.Start(info)
             Dim ausgabe = p.StandardOutput.ReadToEndAsync()
             If Not p.WaitForExit(12000) Then
@@ -23,11 +81,11 @@ Friend Module HeadsetHelfer
                 protokoll.AppendLine("Headset-Helfer: keine Antwort")
                 Return New List(Of AkkuStand)
             End If
-            Return Auswerten(ausgabe.GetAwaiter().GetResult(), protokoll)
+            Return Auswerten(ausgabe.GetAwaiter().GetResult(), protokoll, gefunden)
         End Using
     End Function
 
-    Friend Function Auswerten(json As String, protokoll As StringBuilder) As List(Of AkkuStand)
+    Friend Function Auswerten(json As String, protokoll As StringBuilder, Optional gefunden As List(Of String) = Nothing) As List(Of AkkuStand)
         Dim liste As New List(Of AkkuStand)
         Dim wurzel = TryCast(New JavaScriptSerializer().DeserializeObject(json), Dictionary(Of String, Object))
         Dim geraete As Object = Nothing
@@ -35,6 +93,8 @@ Friend Module HeadsetHelfer
         For Each d In DirectCast(geraete, Object()).OfType(Of Dictionary(Of String, Object))()
             Dim name = Feld(d, "product")
             If name = "" Then name = Feld(d, "device")
+            Dim id = Schluessel(Feld(d, "id_vendor"), Feld(d, "id_product"))
+            If gefunden IsNot Nothing AndAlso Not gefunden.Contains(id) Then gefunden.Add(id)
             Dim akku As Object = Nothing
             Dim werte = If(d.TryGetValue("battery", akku), TryCast(akku, Dictionary(Of String, Object)), Nothing)
             Dim level As Integer
@@ -392,7 +452,7 @@ Friend Module Corsair
     Private geraete As DGeraete, wertLesen As DLesen
     Private ReadOnly rueckruf As New ZustandNeu(Sub(k, d) zustand = Marshal.ReadInt32(d))
 
-    Friend Function Lesen(protokoll As StringBuilder) As List(Of AkkuStand)
+    Friend Function Lesen(protokoll As StringBuilder, ohneHeadset As Boolean) As List(Of AkkuStand)
         Dim liste As New List(Of AkkuStand)
         If Not gestartet Then
             Dim datei = Path.Combine(Application.StartupPath, "tools", "iCUESDK.x64_2019.dll")
@@ -419,8 +479,10 @@ Friend Module Corsair
             If geraete(filter, 64, puffer, anzahl) <> 0 Then Return liste
             For i = 0 To anzahl - 1
                 Dim p = IntPtr.Add(puffer, i * GROESSE)
+                Dim typ = Marshal.ReadInt32(p)
+                If ohneHeadset AndAlso typ = 8 Then Continue For   ' kommt schon vom Headset-Helfer: den Funkstick nicht doppelt fragen
                 If wertLesen(IntPtr.Add(p, 4), 9, 0UI, wert) <> 0 OrElse Marshal.ReadInt32(wert) <> 1 Then Continue For
-                Dim typ = Marshal.ReadInt32(p), level = Marshal.ReadInt32(wert, 8)
+                Dim level = Marshal.ReadInt32(wert, 8)
                 Dim name = Marshal.PtrToStringAnsi(IntPtr.Add(p, 260))
                 protokoll.AppendLine("iCUE: " & name & " = " & level & " %")
                 If level < 0 OrElse level > 100 Then Continue For

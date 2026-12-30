@@ -52,6 +52,9 @@ End Class
 ''' <summary>Fragt alle Quellen ab und wirft doppelte Geräte raus.</summary>
 Friend Module Abfrage
     Friend Demo As Boolean
+    ' So oft wird ein Corsair-Headset höchstens gefragt (der Funkstick knackst sonst), dazu der normale Abstand
+    Friend CorsairSekunden As Integer = 300
+    Friend NormalSekunden As Integer = 45
 
     Friend Function Alle(protokoll As StringBuilder) As List(Of AkkuStand)
         If Demo Then Return DemoGeraete()
@@ -74,13 +77,13 @@ Friend Module Abfrage
         Dim helfer = File.Exists(HeadsetHelfer.Pfad)
         If Not helfer Then protokoll.AppendLine("Headset-Helfer fehlt (tools\headsetcontrol.exe), nur PRO X und Cloud II")
         Versuch("Headsets", protokoll, Function()
-                                           Dim h = If(helfer, HeadsetHelfer.Lesen(protokoll), HidQuelle.Lesen(usb, protokoll))
+                                           Dim h = If(helfer, HeadsetHelfer.Lesen(protokoll, usb, CorsairSekunden, NormalSekunden), HidQuelle.Lesen(usb, protokoll))
                                            ' Meldet G HUB das Headset schon, das Logitech-Headset nicht doppelt zeigen
                                            Return h.Where(Function(x) Not (hubHeadset AndAlso x.Id.ToLowerInvariant().Contains("046d"))).ToList()
                                        End Function, liste)
         If Not hubLaeuft Then Versuch("Logitech", protokoll, Function() LogitechDirekt.Lesen(usb, protokoll), liste)
         Dim corsairHeadset = liste.Exists(Function(x) x.Marke = "1b1c")
-        Versuch("iCUE", protokoll, Function() Corsair.Lesen(protokoll).Where(Function(x) Not (corsairHeadset AndAlso x.Art = GeraeteArt.Headset)).ToList(), liste)
+        Versuch("iCUE", protokoll, Function() Corsair.Lesen(protokoll, corsairHeadset).Where(Function(x) Not (corsairHeadset AndAlso x.Art = GeraeteArt.Headset)).ToList(), liste)
         Versuch("Razer", protokoll, Function() Razer.Lesen(usb, protokoll), liste)
         Versuch("ASUS/SteelSeries", protokoll, Function() AsusUndSteelSeries.Lesen(usb, protokoll), liste)
         Versuch("Controller", protokoll, Function() Controller.Lesen(usb, protokoll), liste)

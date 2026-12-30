@@ -115,6 +115,8 @@ Friend Class Steuerung
     Private Sub AbfrageSchleife()
         While Not beendet
             Dim protokoll As New StringBuilder()
+            Abfrage.CorsairSekunden = ein.CorsairMinuten * 60
+            Abfrage.NormalSekunden = ein.Abstand
             Dim neu = Abfrage.Alle(protokoll)
             Try
                 anzeige.BeginInvoke(New Action(Sub() Uebernehmen(neu, protokoll.ToString())))

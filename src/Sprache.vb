@@ -41,7 +41,7 @@ Friend Module Sprache
         {"Beim Zocken nur vor leerem Akku warnen", "While gaming, only warn about low battery"}, {"Anzeigedauer", "Duration"}, {"Animationen", "Animations"},
         {"Warnton abspielen", "Play warning sound"}, {"Lautstärke des Warntons", "Warning volume"}, {"Meldung testen", "Test alert"}, {"Eigenen Ton wählen (WAV)", "Choose own sound (WAV)"}, {"Ton zurücksetzen", "Reset sound"},
         {"Sprache", "Language"}, {"Wie Windows", "Same as Windows"}, {"Mit Windows starten", "Start with Windows"}, {"Strg + Alt + A blendet das Overlay ein und aus", "Ctrl + Alt + A shows and hides the overlay"},
-        {"Geschätzte Restzeit anzeigen", "Show estimated time left"}, {"Geräte nur zeigen unter", "Only show devices below"}, {"immer", "always"}, {"Akku abfragen alle", "Check battery every"}, {" Sek.", " sec"},
+        {"Geschätzte Restzeit anzeigen", "Show estimated time left"}, {"Geräte nur zeigen unter", "Only show devices below"}, {"immer", "always"}, {"Akku abfragen alle", "Check battery every"}, {" Sek.", " sec"}, {"Corsair-Headset nur alle", "Corsair headset only every"}, {" Min.", " min"},
         {"Alles zurücksetzen", "Reset everything"}, {"Alle Einstellungen, Namen und Bilder zurücksetzen?", "Reset all settings, names and pictures?"}, {"Version", "Version"},
         {"Die Diagnose ist kopiert. Du kannst sie jetzt mit Strg + V einfügen.", "Diagnostics copied. Paste them with Ctrl + V."}, {"Kopieren ging nicht: ", "Copying failed: "},
         {"Autostart ließ sich nicht ändern: ", "Could not change autostart: "}, {"Einstellungen konnten nicht gespeichert werden: ", "Could not save settings: "}, {"Das Bild lässt sich nicht öffnen: ", "Could not open the picture: "}, {"Bilder", "Pictures"}, {"WAV-Dateien", "WAV files"},

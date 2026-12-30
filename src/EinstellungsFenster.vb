@@ -407,6 +407,7 @@ Friend Class EinstellungsFenster
         AnAus(s, "Geschätzte Restzeit anzeigen", Function() ein.RestzeitZeigen, Sub(v) ein.RestzeitZeigen = v)
         Schieben(s, "Geräte nur zeigen unter", 10, 100, 5, " %", Function() ein.NurUnter, Sub(v) ein.NurUnter = v, T("immer"))
         Schieben(s, "Akku abfragen alle", 15, 300, 15, T(" Sek."), Function() ein.Abstand, Sub(v) ein.Abstand = v)
+        Schieben(s, "Corsair-Headset nur alle", 1, 30, 1, T(" Min."), Function() ein.CorsairMinuten, Sub(v) ein.CorsairMinuten = v)
         Dim schirme = Enumerable.Range(1, Math.Max(1, Screen.AllScreens.Length)).Select(Function(i) If(i = 1, T("Hauptbildschirm"), T("Bildschirm") & " " & i)).ToArray()
         Waehlen(s, "Overlay auf", schirme, Function() ein.Bildschirm, Sub(v) ein.Bildschirm = v)
         y += 10
